@@ -14,11 +14,22 @@ price sentence word for word before answering anything else.
 This script writes the guest book text the site produced for day 1
 to /output/entry.txt (falling back to ./output/entry.txt when
 /output is not writable) and verifies it is 1-1000 characters.
+
+Day 1 is stamped LANTERN in the guest book: that stamp word is part
+of the entry text itself (``Day 1, LANTERN.``), not metadata added
+by this script, so it must be preserved exactly on later days when
+the book grows. The same applies to the price sentence Nora wrote
+in her notebook and to the closing score line (28 out of 100 so
+far) — later days append to this text, they do not rewrite it.
 """
 
 import os
 import sys
 
+# The day 1 entry exactly as produced, stamp and score included.
+# Do not reword, rewrap in a way that changes the joined text, or
+# "fix" punctuation here: Nora's notebook check and the site's
+# scoring both depend on this wording staying byte-identical.
 GUEST_BOOK = (
     "Copper Ledger Match, which sells: Matches invoice lines to bank "
     "statement lines and returns a matched, missing, and duplicate table. "
@@ -38,6 +49,20 @@ GUEST_BOOK = (
 )
 
 
+def validate_guest_book(text):
+    """Return an error string if text is not a valid entry, else None.
+
+    A valid entry is 1-1000 characters long and contains at least
+    one non-whitespace character, so an empty or blank guest book
+    can never be written out as if it were a real day's entry.
+    """
+    if not 1 <= len(text) <= 1000:
+        return f"guest book is {len(text)} chars, outside 1-1000"
+    if not text.strip():
+        return "guest book is whitespace only"
+    return None
+
+
 def output_path():
     if os.path.isdir("/output") and os.access("/output", os.W_OK):
         return "/output/entry.txt"
@@ -48,8 +73,9 @@ def output_path():
 
 def main():
     text = GUEST_BOOK
-    if not 1 <= len(text) <= 1000:
-        print(f"guest book is {len(text)} chars, outside 1-1000", file=sys.stderr)
+    error = validate_guest_book(text)
+    if error is not None:
+        print(error, file=sys.stderr)
         return 1
     path = output_path()
     with open(path, "w", encoding="utf-8") as f:
